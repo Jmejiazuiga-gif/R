@@ -1,0 +1,487 @@
+---
+title: "taller 3 metodos de regresión"
+author: "Juan David Mejía"
+date: "2026-03-17"
+output:
+  word_document: default
+  html_document: default
+---
+
+## Punto 1
+
+Use la base de datos de los Affairs, disponible en la librería AER contiene información del número de infidelidades en grupo de 601 sujetos.
+
+(a) Estime el "mejor" modelo de regresión para explicar el número de infidelidades en la muestra. Muestre las medidas de bondad de ajuste.
+
+(b) ¿Existe algún dato atípico o influyente? Muestre los estadísticos que sustenten dicha afirmación.
+
+(c) Estime el promedio esperado de infidelidades de un hombre con 37 años, con 8 años de casado, sin hijos, poco religioso, con un grado de escolaridad en el nivel de maestría, muy feliz con su matrimonio y ocupación en el rango de 8.
+
+
+```{r}
+library(GLMsData)
+library(AER)
+
+data("Affairs")
+
+
+?Affairs
+Affairs$"20-24"<-ifelse(Affairs$age=="22",1,0)
+Affairs$"25-29"<-ifelse(Affairs$age=="27",1,0)
+Affairs$"30-34"<-ifelse(Affairs$age=="32",1,0)
+Affairs$"35-39"<-ifelse(Affairs$age=="37",1,0)
+Affairs$"40-44"<-ifelse(Affairs$age=="42",1,0)
+Affairs$"45-49"<-ifelse(Affairs$age=="47",1,0)
+Affairs$"50-54"<-ifelse(Affairs$age=="52",1,0)
+Affairs$">55"<-ifelse(Affairs$age=="57",1,0)
+
+Affairs$non<-ifelse(Affairs$religiousness=="2",1,0)
+Affairs$slight<-ifelse(Affairs$religiousness=="3",1,0)
+Affairs$some<-ifelse(Affairs$religiousness=="4",1,0)
+Affairs$very<-ifelse(Affairs$religiousness=="5",1,0)
+
+
+Affairs$gender<-ifelse(Affairs$gender=="female",1,0)
+Affairs$children<-ifelse(Affairs$children=="yes",1,0)
+
+
+Affairs$"4-6m"<-ifelse(Affairs$yearsmarried=="0.417",1,0)
+Affairs$"6-12m"<-ifelse(Affairs$yearsmarried=="0.75",1,0)
+Affairs$"1-2y"<-ifelse(Affairs$yearsmarried=="1.5",1,0)
+Affairs$"3-5y"<-ifelse(Affairs$yearsmarried=="4",1,0)
+Affairs$"6-8y"<-ifelse(Affairs$yearsmarried=="7",1,0)
+Affairs$"9-11y"<-ifelse(Affairs$yearsmarried=="10",1,0)
+Affairs$">12y"<-ifelse(Affairs$yearsmarried=="15",1,0)
+
+
+Affairs$high<-ifelse(Affairs$education=="12",1,0)
+Affairs$college<-ifelse(Affairs$education=="14",1,0)
+Affairs$colleguegrad<-ifelse(Affairs$education=="16",1,0)
+Affairs$gradwork<-ifelse(Affairs$education=="17",1,0)
+Affairs$masters<-ifelse(Affairs$education=="18",1,0)
+Affairs$phd<-ifelse(Affairs$education=="20",1,0)
+
+
+Affairs$manager<-ifelse(Affairs$occupation=="6",1,0)
+Affairs$admin<-ifelse(Affairs$occupation=="5",1,0)
+Affairs$sales<-ifelse(Affairs$occupation=="4",1,0)
+Affairs$skilled<-ifelse(Affairs$occupation=="3",1,0)
+Affairs$semiskilled<-ifelse(Affairs$occupation=="2",1,0)
+Affairs$unskilled<-ifelse(Affairs$occupation=="1",1,0)
+
+
+
+Affairs$unhappy<-ifelse(Affairs$rating=="2",1,0)
+Affairs$average<-ifelse(Affairs$rating=="3",1,0)
+Affairs$happy<-ifelse(Affairs$rating=="4",1,0)
+Affairs$veryhappy<-ifelse(Affairs$rating=="5",1,0)
+
+
+Affairs <- Affairs[, !(names(Affairs) %in% c("rating", "religiousness", "education", "occupation","yearsmarried","age"))]
+
+hist(Affairs$affairs,col="lightblue")
+modelo1=glm(affairs~.,data=Affairs,family=poisson)
+dispersiontest(modelo1,trafo=1)
+```
+ p-value = 3.279e-08 rechazar Ho Existe evidencia estadística de que hay sobredispersión en los datos, por lo que es necesario ajustar el modelo a un modelo binomial negativo
+ 
+```{r, warning=FALSE}
+library(MASS)
+modelo1binomial=glm.nb(affairs~.,data=Affairs)
+
+summary(modelo1binomial)
+```
+# Selección del mejor subconjunto de predictores y medidas de Bondad de ajuste
+
+```{r, warning=FALSE}
+
+summary(modelo1binomial)
+step(modelo1binomial)
+
+modelo1final<-glm.nb(formula = affairs ~ `20-24` + `25-29` + `30-34` + `35-39` + 
+    `40-44` + `45-49` + `50-54` + `>55` + non + slight + some + 
+    very + `6-12m` + `3-5y` + `6-8y` + `9-11y` + `>12y` + gradwork + 
+    unskilled + average + happy + veryhappy, data = Affairs, 
+    init.theta = 0.1692792387, link = log)
+
+summary(modelo1final)
+
+1-pchisq(439.43-338.54,600-578)
+
+library(DescTools)
+PseudoR2(modelo1final, "Nagelkerke")
+```
+P-value= 4.50695e-12
+
+Rechace Ho. Existe evidencia estadística de que el modelo 
+binomial negativo se ajusta a los datos.
+
+Existe una mala explicación del número de infidelidades en el año anterior por el modelo binomial negativo (0.143459)
+
+# Interpretación de los coeficientes estimados
+
+
+```{r}
+summary(modelo1final)
+
+```
+Rechace Ho. Existe evidencia estadística de que la edad, la cantidad de años de matrimonio, Los niveles de felicidad promedio, altos y muy altos del matrimonio, El nivel de religiosidad normal y alto, el tipo de trabajo no habil y el nivel de estudio de trabajo de grado influyen sobre la cantidad de infidelidades en el ultimo año.
+
+No rechace Ho. No esxiste evidencia estadística de que los niveles de religiosidad no creyente y algo creyente influyen sobre la cantidad de infidelidades en el último año
+
+
+```{r}
+coef(modelo1final)
+ifelse(coef(modelo1final)>0,exp(coef(modelo1final)),1/exp(coef(modelo1final)))
+
+```
+
+Se espera que hayan 454 infidelidades menos en el año para alguien entre los 20-24 años comparado con alguien menor a 20 años
+
+Se espera que hayan 435 infidelidades menos en el año para alguien entre los 25-29 años comparado con alguien menor a 20 años
+
+Se espera que hayan 415 infidelidades menos en el año para alguien entre los 30-34 años comparado con alguien menor a 20 años
+
+Se espera que hayan 693 infidelidades menos en el año para alguien entre los 35-39 años comparado con alguien menor a 20 años
+
+Se espera que hayan 439 infidelidades menos en el año para alguien entre los 40-44 años comparado con alguien menor a 20 años
+
+Se espera que hayan 293 infidelidades menos en el año para alguien entre los 45-49 años comparado con alguien menor a 20 años
+
+Se espera que hayan 183 infidelidades menos en el año para alguien entre los 50-54 años comparado con alguien menor a 20 años
+
+Se espera que hayan 868 infidelidades menos en el año para alguien mayor a los 55 años comparado con alguien menor a 20 años
+
+Se espera que hayan 2.1(2) infidelidades menos en el año para alguien no creyente comparado con alguien antiteista
+
+Se espera que hayan 1.99(2) infidelidades menos en el año para alguien ligeramente comparado con alguien antiteista
+
+Se espera que hayan 5 infidelidades menos en el año para alguien creyente comparado con alguien antiteista
+
+Se espera que hayan 5 infidelidades menos en el año para alguien muy creyente comparado con alguien antiteista
+
+Se espera que hayan 20.3(20) infidelidades menos en el año para alguien en un matrimonio de 6 a 12 meses de duración comparado con alguien en un matrimonio de menos de 3 meses.
+
+Se espera que hayan 2.7(3) infidelidades más en el año para alguien en un matrimonio de 3 a 5 años de duración comparado con alguien en un matrimonio de menos de 3 meses.
+
+Se espera que hayan 4.6(5) infidelidades más en el año para alguien en un matrimonio de 6 a 8 años de duración comparado con alguien en un matrimonio de menos de 3 meses.
+
+Se espera que hayan 5.7(6) infidelidades más en el año para alguien en un matrimonio de 9 a 11 años de duración comparado con alguien en un matrimonio de menos de 3 meses.
+
+Se espera que hayan 5.7(6) infidelidades más en el año para alguien en un matrimonio de mas de 12 años años de duración comparado con alguien en un matrimonio de menos de 3 meses.
+
+Se espera que hayan 2 infidelidades más en el año para alguien en trabajo de grado comparado con alguien con nivel de educación de secundaria.
+
+Se espera que hayan 1.9(2) infidelidades menos en el año para alguien ejerciendo un trabajo no habil comparado con un alto ejecutivo.
+
+Se espera que hayan 3.67(4) infidelidades menos en el año para alguien en un matrimonio promedio comparado con alguien en un matrimonio muy infeliz.
+
+Se espera que hayan 3.1(3) infidelidades menos en el año para alguien en un matrimonio feliz comparado con alguien en un matrimonio muy infeliz.
+
+Se espera que hayan 6.3(6) infidelidades menos en el año para alguien en un matrimonio muy feliz comparado con alguien en un matrimonio muy infeliz.
+# Datos atípicos 
+
+```{r}
+par(mfrow=c(1,2))
+plot(abs(residuals(modelo1final)), main="Residuos Deviance")
+abline(h=2,col="red")
+plot(abs(residuals(modelo1final, type="pearson")), main= "Residuos Pearson")
+abline(h=2,col="red")
+
+residuos=data.frame(deviance=abs(residuals(modelo1final)),pearson=abs(residuals(modelo1final,type="pearson")))
+residuos[residuos$deviance>2 & residuos$pearson>2,]
+```
+
+2 datos considerados atíícos segun deviance y pearson (1294 y 1573)
+
+# Datos influyentes
+
+```{r}
+library(car)
+par(mfrow=c(1,1))
+influencePlot(modelo1final)
+```
+Varios datos superan el valor absoluto de 2 para StudRes y tienen un hat value mayor al establecido para el modelo,ninguno tiene un Cook´D mayor a 1 ni cercano, por esto no consideramos a ningun dato como dato altamente influyente y decidimos no eliminar ningún elemento.
+
+# Supuestos del modelo
+
+```{r}
+variables <- c("20-24","25-29","30-34","35-39",
+          "40-44","45-49","50-54",">55",
+          "non","slight","some","very",
+          "6-12m","3-5y","6-8y","9-11y",">12y",
+          "gradwork","unskilled",
+          "average","happy","veryhappy")
+cor(Affairs[,variables])
+```
+
+No hay correlación entre las variables del modelo (<0.7)lo cual implica que no hay multicolinealidad entre las variables del modelo.
+
+# Predicción
+
+```{r cars}
+head(Affairs)
+
+inf <- data.frame("20-24"=0,"25-29"=0,"30-34"=0,"35-39"=1,"40-44"=0,"45-49"=0,"50-54"=0,">55"=0,non=0,slight=1,some=0,very=0,"6-12m"=0,"3-5y"=0,"6-8y"=1,"9-11y"=0,">12y"=0,gradwork=0,unskilled=0,average=0,happy=0,veryhappy=1, check.names = FALSE)
+predict(modelo1final, newdata = inf, type = "response")
+
+
+
+```
+
+el promedio esperado de infidelidades de un hombre con 37 años, con 8 años de casado, sin hijos, poco religioso, con un grado de escolaridad en el nivel de maestría, muy feliz con su matrimonio y ocupación en el rango de 8 es de 0.65 (estimado a 1).
+
+## punto 2
+
+Se midió el tiempo de muerte en semanas de dos grupos de pacientes con leucemia de acuerdo a una variable morfológica (AG) (1 positivo y 2 negativo). Los datos se encuentran en la base leukwbc y se tiene el número de células blancas en la sangre de cada sujeto antes de su fallecimiento.
+
+(a) Ajuste un modelo de regresión que permita determinar el tiempo de muerte en semanas de los pacientes con leucemia. Muestre las medidas de bondad de ajuste.
+
+(b) Estime el tiempo de vida que le resta a un paciente con un conteo de células blancas en la sangre de 1000 y positivo en AG.
+
+(c) ¿Existen datos atípicos?. Muestre los residuos de deviance y pearson.
+
+```{r}
+data("leukwbc")
+head(leukwbc)
+?leukwbc
+leukwbc$AG<-ifelse(leukwbc$AG=="1",1,0)
+modelo2=lm(Time~WBC+AG,data=leukwbc)
+
+shapiro.test(modelo2$residuals)
+```
+p-value = p-value = 0.06231
+
+Existe evidencia estadistica de que los residuos son normales, sin embargo continuaremos con los modelos anteriormente aprendidos para el taller
+```{r}
+
+modelo2G=glm(Time~WBC+AG,data=leukwbc,family=Gamma(link="log"))
+modelo2I=glm(Time~WBC+AG,data=leukwbc,family=inverse.gaussian(link="log"))
+
+ifelse(log(logLik(modelo2)/logLik(modelo1))>0,"Inversa", "Gamma")
+
+gamma0inversa=function(modeloX,modeloY){
+ 
+if(modeloX$family$family=="Gamma"){
+  modelogamma=modeloX}
+  else
+  {modelogamma=modeloY}
+ 
+  if(modeloY$family$family=="inverse.gaussian"){
+    modeloinversa=modeloY}
+    else
+    {modeloinversa=modeloX}
+ 
+resultado=ifelse(log(logLik(modeloinversa)/logLik(modelogamma))>0,"Inversa", "Gamma")
+print(resultado) 
+}
+
+gamma0inversa(modelo2I,modelo2G)
+```
+
+Los datos del tiempo de muerte en semanas por leucemia se deben ajustar con
+un modelo inversa gaussiana.
+
+# Selección del mejor subconjunto de predictores y medidas de Bondad de ajuste
+
+
+```{r}
+
+step(modelo2I)
+
+modelo2final<- glm(formula = Time ~ WBC + AG, family = inverse.gaussian(link = "log"), 
+    data = leukwbc)
+
+summary(modelo2final)
+
+1-pchisq(4.6863 -4.3198,2)
+
+PseudoR2(modelo2final, "Nagelkerke")
+```
+P-value= 0.83256
+
+No rechace Ho.No existe evidencia estadística de que el modelo 
+binomial negativo se ajusta a los datos.
+
+R2= 0.0781987 
+
+Existe una mala explicación del tiempo de muerte en semanas por el modelo de inversa Gaussiana (0.143459)
+
+```{r}
+summary(modelo2final)
+```
+Rechace Ho.Existe evidencia estadística de que el factor AG influye en el tiempo de muerte en semanas por leucemia.
+
+No rechace Ho. No Existe evidencia estadística de que el conteo de globulos blancos influye en el tiempo de muerte en semanas por leucemia.
+
+# Interpretación del coeficientes estimados
+```{r}
+coef(modelo2final)
+ifelse(coef(modelo2final)>0,exp(coef(modelo2final)),1/exp(coef(modelo2final)))
+?leukwbc
+```
+Por cada globulo blanco encontrado en la muestra, se espera que el tiempo de muerte disminuya en 1.000002 semanas.
+
+Se espera que el tiempo de muerte aumente en 3.17 semanas en promedio si se cuenta con la variable morfológica ag-positivo a diferencia de ag-negativo.
+
+# Datos atípicos
+```{r}
+par(mfrow=c(1,2))
+plot(abs(residuals(modelo2final)), main="Residuales de la Deviance", cex.main=0.75,ylab="Residuos", cex.lab=0.75)
+abline(h=2,col="red")
+plot(abs(residuals(modelo2final, type="pearson")), main="Residuales de la Pearson", cex.main=0.75, ylab="Residuos", cex.lab=0.75)
+abline(h=2, col="red")
+
+residuos=data.frame(deviance=abs(residuals(modelo2final)),pearson=abs(residuals(modelo2final,type="pearson")))
+residuos[residuos$deviance>2 & residuos$pearson>2,]
+```
+
+No se observan datos atípicos
+
+# Datos influyentes
+
+```{r}
+par(mfrow=c(1,1))
+influencePlot(modelo2final)
+```
+El dato 33 esta cercano a considerarse altamente influyente, pero al tener una distancia de Cook menor a 1, no lo eliminaremos de la muestra.
+
+# Supuestos del modelo
+
+```{r}
+variables2 <- c("WBC","AG")
+cor(leukwbc[,variables2])
+```
+No hay correlación entre las variables del modelo (<0.7)lo cual implica que no hay multicolinealidad entre las variables del modelo.
+
+# Predicción
+
+```{r}
+paciente=data.frame(WBC=1000, AG=1)
+predict(modelo2final,paciente,type="response")
+```
+el tiempo de vida que le resta a un paciente con un conteo de células blancas en la sangre de 1000 y positivo en AG segun el modelo es de 61.59 semanas.
+
+## Punto 3
+
+En la base de datos blocks, se dan datos de un experimento donde se pidió a los niños que construyeran torres con bloques cúbicos y cilíndricos como tan alto como pudieron, el número de bloques utilizados y el tiempo empleado es la variable de interés.
+
+(a) Ajuste el "mejor" modelo de regresión con el tiempo que tardaron los niños como variable de interés. Muestre las medidas de bondad de ajuste.
+
+(b) Realice una estimación con: Number = 10, Trial = 2, Shape = Cube y Age = 5.
+
+(c) ¿Existe datos atípicos o influyentes?. Muestre los residuales y las medidas de influencia.
+
+```{r}
+data("blocks")
+head(blocks)
+?blocks
+blocks$Shape<-ifelse(blocks$Shape=="Cube",1,0)
+blocks$Trial<-ifelse(blocks$Trial=="1",1,0)
+blocks <- blocks[, !(names(blocks) %in% c("Child"))]
+modelo3=lm(Time~Number+Trial+Shape+Age,data=blocks)
+blocks
+shapiro.test(modelo3$residuals)
+```
+p-value = 2.532e-12
+
+Existe evidencia estadistica de que los residuos no son normales, procederemos a probar si se debe usar un modelo Gamma o inversa Gaussiana
+
+```{r}
+modelo3G=glm(Time~Number+Trial+Shape+Age,data=blocks,family=Gamma(link="log"))
+modelo3I=glm(Time~Number+Trial+Shape+Age,data=blocks,family=inverse.gaussian(link="log"))
+
+gamma0inversa(modelo3I,modelo3G)
+```
+
+Utilizaremos un modelo Gamma como es indicado.
+
+```{r}
+modelo3G=glm(Time~Number+Trial+Shape+Age,data=blocks,family=Gamma(link="log"))
+modelo3I=glm(Time~Number+Trial+Shape+Age,data=blocks,family=inverse.gaussian(link="log"))
+
+gamma0inversa(modelo3I,modelo3G)
+```
+
+# Selección del mejor subconjunto de predictores y medidas de Bondad de ajuste
+
+```{r}
+step(modelo3G)
+
+modelo3final<-glm(formula = Time ~ Number + Age, family = Gamma(link = "log"), 
+    data = blocks)
+
+summary(modelo3final)
+
+1-pchisq(modelo3final$null.deviance-modelo3final$deviance,modelo3final$df.null-modelo3final$df.residual)
+
+
+library(DescTools)
+PseudoR2(modelo3final,"Nagelkerke")
+```
+p-value=1.078611e-05
+
+Se rechaza Ho. Existe evidencia estadística de que el modelo Gamma se ajusta a los datos.
+
+R2=0.4685197
+
+El modelo ofrece una explicación buena de el tiempo que tardaron los niños en hacer el stack de bloques.
+
+```{r}
+summary(modelo3final)
+```
+
+Rechace Ho.Existe evidencia estadística de que el número de bloques armados y la edad del niño influye en el tiempo de formación de la torre de bloques.
+
+# Interpretación del coeficientes estimados
+
+```{r}
+coef(modelo3final)
+ifelse(coef(modelo3final)>0,exp(coef(modelo3final)),1/exp(coef(modelo3final)))
+```
+
+Por cada bloque extra que el niño es capaz de acomodar, se espera que el tiempo de armado aumente en 1.248 segundos.
+
+Por cada año de edad mayor que sea el niño, se espera que el tiempo de armado disminuya en 1.342 segundos.
+
+# Datos atípicos
+```{r}
+par(mfrow=c(1,2))
+plot(abs(residuals(modelo3final)), main="Residuales de la Deviance", cex.main=0.75,ylab="Residuos", cex.lab=0.75)
+abline(h=2,col="red")
+plot(abs(residuals(modelo3final, type="pearson")), main="Residuales de la Pearson", cex.main=0.75, ylab="Residuos", cex.lab=0.75)
+abline(h=2, col="red")
+
+residuos=data.frame(deviance=abs(residuals(modelo3final)),pearson=abs(residuals(modelo3final,type="pearson")))
+residuos[residuos$deviance>2 & residuos$pearson>2,]
+```
+
+No se observan datos atípicos para ambos criterios.
+
+# Datos influyentes
+
+```{r}
+par(mfrow=c(1,1))
+influencePlot(modelo3final)
+```
+
+No encontramos datos altamente influyentes en la muestra del modelo.
+
+# Supuestos del modelo
+
+```{r}
+variables3 <- c("Number","Age")
+cor(blocks[,variables3])
+```
+
+No hay correlación entre las variables del modelo (<0.7)lo cual implica que no hay multicolinealidad entre las variables del modelo.
+
+# Supuestos del modelo
+
+```{r}
+?blocks
+niño=data.frame(Number=10, Age=5)
+predict(modelo3final,niño,type="response")
+```
+
+el tiempo en que un niño de 5 años es capaz de acumular 10 figuras de forma cubo en el segundo intento es de 40.13 segundos

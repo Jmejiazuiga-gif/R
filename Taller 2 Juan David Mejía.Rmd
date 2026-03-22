@@ -1,0 +1,252 @@
+---
+title: "Taller 2 Juan David Mejía"
+author: "Juan David Mejía"
+date: "2026-03-07"
+output:
+  word_document: default
+  html_document: default
+theme: cerulean
+---
+
+## Punto 1
+
+La base de datos (grazing). Contiene información del número de aves observadas en un tipo de bosque (salvaje o sencillo) variable "Grazed" antes y después de eliminar una serie de animales herbívoros.
+
+A)  Estime el "mejor" modelo de regresión para determinar el número de aves.
+
+B)  Existe algún dato atípico o influyente?. Muestre los estadísticos que sustenten dicha afirmación.
+
+C)  Estime el promedio de aves esperado en un bosque salvaje antes de eliminar los animales herbívoros.
+
+```{r}
+library(GLMsData)
+data("grazing")
+head(grazing)
+?grazing
+grazing$When<-ifelse(grazing$When=="Before",1,0)
+grazing$Grazed<-ifelse(grazing$Grazed=="Reference",1,0)
+
+```
+
+```{r}
+modelot1<-glm(Birds~Grazed+When,data=grazing, family=poisson)
+
+```
+
+# Seleccionar predictores
+
+```{r}
+step(modelot1)
+```
+
+Todos los predictores explican la cantidad de aves observadas.
+
+# Medidas de Bondad de ajuste
+
+Deviance
+
+```{r}
+summary(modelot1)
+
+1-pchisq(528.07-454.46,61-59)
+
+```
+
+P-value= 1.110223e-16
+
+Ho rechazada, existe evidencia estadística de que el modelo de regresión poisson se ajusta a los datos.
+
+Pseudo-R\^2
+
+```{r}
+library(DescTools)
+PseudoR2(modelot1,"Nagelkerke")
+```
+
+Existe una explicación buena de el numero de aves observadas por parte del modelo
+
+pseudo-R\^2: 0.6949412
+
+# Coeficientes estimados
+
+```{r}
+summary(modelot1)
+```
+
+Existe evidencia estadística de que el momento en el que el conteo fue realizado y el lado de la valla (tipo de herviboros) influyen sobre el numero de aves avistadas.
+
+# Interpretación de los coeficientes
+
+```{r}
+coef(modelot1)
+ifelse(coef(modelot1)>0,exp(coef(modelot1)),1/exp(coef(modelot1)))
+```
+
+Si la toma de datos fue realizada antes de remover a los herviboros, se estima que se observen 1.24 menos aves.
+
+Si la toma de datos fue realizada en el perímetro habitado por herviboros nativos, se estima que se observen 2.23 más aves.
+
+# Detección datos atípicos
+
+```{r}
+par(mfrow=c(1,2))
+plot(abs(residuals(modelot1)), main="Residuos deviance", cex.main=0.6)
+abline(h=2,col="darkblue")
+plot(abs(residuals(modelot1, type="pearson")), main="Residuos Pearson", cex.main=0.6)
+abline(h=2,col="orange")
+
+residuos=data.frame(deviance=abs(residuals(modelot1)),pearson=abs(residuals(modelot1, type="pearson")))
+residuos[residuos$deviance>2 & residuos$pearson>2,]
+```
+
+Cantidad elevada de datos atípicos, revisaremos datos influyentes para determinar.
+
+```{r}
+library(car)
+influencePlot(modelot1)
+```
+
+No existen datos influyentes en la muestra, ya que ningún valor cumple con las 3 afirmaciones para ser un valor influyente (varios cooks\>1 y \StudRes\>2 pero ningun valor sobrepasa el hat value establecido para el modelo).
+
+```{r}
+library(car)
+influencePlot(modelot1)
+```
+
+# Supuestos estadísticos
+
+No multicolinealidad
+
+```{r}
+cor(grazing$Grazed,grazing$When)
+```
+
+no existe correlación y por ende, no hay multicolinealidad entre variables
+
+# Estimación
+
+```{r}
+elim=data.frame(When=1,Grazed=0)
+predict(modelot1,elim,type="response")
+```
+
+Antes de eliminar a los hervivoros, el promedio de aves avistadas en un bosque salvaje es de 4.308837
+
+## Punto 2
+
+La librería (GLMsData) y contiene la base de datos (ants).
+
+Está contiene información de la riqueza en hormigas de zonas de 64 metros cuadrados, en 22 pantanos y 22 bosques que rodean diferentes zonas de EEUU. Las variables medidas son: Site nombre del sitio de la muestra (está variable no la tenga en cuenta para el análisis), Srich riqueza de especies encontradas (número de especies diferentes encontradas), Latitude la latitud del sitio, Elevation la elevación en metros cuadrados del sitio de estudio y el tipo de Habitat de las hormigas pantano o bosque.
+
+A)  Realice Estime el "mejor" modelo de regresión para predecir la probabilidad de que las hormigas habiten un bosque. Muestre las medidas de bondad de ajuste.
+
+B)  Existe algún dato atípico o influyente?. Muestre los estadísticos que sustenten dicha afirmación.
+
+C)  Estime la probabilidad de que las hormigas estudiadas se encuentren en un bosque, si se encuentran 4 especies en la zona de estudio y la latitud de la zona es 45.2 y elevation 233.
+
+```{r}
+
+data("ants")
+head(ants)
+?ants
+
+ants$Habitat<-ifelse(ants$Habitat=="Forest",1,0)
+
+modelot2<-glm(Habitat~Latitude+Elevation+Srich, data=ants,family=binomial)
+
+ants
+```
+
+#Selección de predictores
+
+```{r}
+step(modelot2)
+
+```
+
+Todos los predictores explican el tipo de habitad de las hormigas.
+
+# Medidas de Bondad de ajuste
+
+Deviance
+
+```{r}
+summary(modelot2)
+
+valorp=1-pchisq(60.997-40.197,43-40)
+valorp
+```
+
+P-value=0.0001158395
+
+Ho rechazada, existe evidencia estadística de que el modelo de regresión binomial se ajusta a los datos.
+
+Pseudo R2
+
+```{r}
+PseudoR2(modelot2,"Nagelkerke")
+
+```
+
+Existe una explicación buena de el tipo de habitad de las hormigas por parte del modelo
+
+pseudo-R\^2: 0.5022637
+
+```{r}
+summary(modelot2)
+
+```
+
+Se rechaza Ho.existe evidencia estadística La riqueza de especies influye en el tipo de habitad.
+
+No se rechaza Ho. No existe evidencia estadística de que la Latitud o la elevación tengan efecto en el tipo de habitad.
+
+# Interpretación de los coeficientes
+
+```{r}
+coef(modelot2)
+ifelse(coef(modelot2)>0,exp(coef(modelot2)),1/exp(coef(modelot2)))
+```
+
+Por cada especie diferenciada de hormiga en el sitio, la oportunidad de que el habitad sea de bosque es 1.829 veces más alta.
+
+Por cada grado de latitud del sitio, la oportunidad de que el habitad sea de bosque es 2.027 veces más alta.
+
+Por cada metro de altitud del sitio, la oportunidad de que el habitad sea de bosque es 1.005 veces más alta.
+
+# Datos atípicos
+
+```{r}
+par(mfrow=c(1,2))
+plot(abs(residuals(modelot2)),ylim=c(0,2.5), main="Residuales de la deviance", ylab="Deviance", cex.main=0.8)
+abline(h=2,col="red")
+plot(abs(residuals(modelot2,type="pearson")), main="Residuales de Pearson", ylab="pearson", cex.main=0.8)
+abline(h=2,col="red")
+```
+
+Se observan 2 potenciales valores atípicos en el modelo binomial de habitad de hormigas.
+
+Datos influyentes
+
+```{r}
+influencePlot(modelot2)
+```
+
+Los estadisticos indican que no existen valores altamente influyentes a pesar del dato 25 atípico. No eliminamos datos del modelo.
+
+# Supuestos estadísticos
+
+No multicolinealidad
+
+```{r}
+cor(data.frame(ants$Srich,ants$Latitude, ants$Elevation))
+```
+
+No se observa ninguna multicolinealidad significativa
+
+```{r}
+esp=data.frame(Srich=4,Latitude=45.2,Elevation=233)
+predict(modelot2,esp,type="response")
+```
+
+la probabilidad de que las hormigas estudiadas se encuentren en un bosque, si se encuentran 4 especies en la zona de estudio y la latitud de la zona es 45.2 y elevation 233 es de 46.95%

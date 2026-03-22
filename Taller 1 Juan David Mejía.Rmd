@@ -1,0 +1,703 @@
+---
+title: "Taller 1 Juan David Mejía"
+author: "Juan David Mejía"
+date: "2026-02-28"
+output:
+  pdf_document: default
+  html_document: default
+  word_document: default
+editor_options:
+  markdown:
+    wrap: sentence
+---
+
+### Punto 1
+
+La resistencia a la tracción del papel tipo (Kraft, un papel fuerte y grueso) se midió para diferentes porcentajes de concentración madera dura (la madera usada para la elaboración del papel).
+Los datos se encuentran en la base de datos paper.
+A) Ajuste el modelo de regresión lineal simple que muestre la relación que existe entre la dureza del papel en términos de la concentración de la madera usada para la elaboración.
+Muestre las medidas bondad de ajuste.
+B) Existen algún dato atípico o influyente?.
+Muestre los estadísticos que sustentan la afirmación.
+C) Estime la resistencia de un papel elaborado con un tipo de madera con una concentración de 6.5D) Compruebe los supuestos del modelo.
+
+```{r}
+library(GLMsData)
+library(car)
+df1 <- data.frame(
+  Strength = c(6.3, 11.1, 20.0, 24.0, 26.1, 30.0,
+               33.8, 34.0, 38.1, 39.9, 42.0, 46.1, 53.1,
+               52.0, 52.5, 48.0, 42.8, 27.8, 21.9),
+  
+  Hardwood = c(1.0, 1.5, 2.0, 3.0, 4.0, 4.5,
+               5.0, 5.5, 6.0, 6.5, 7.0, 8.0, 9.0,
+               10.0, 11.0, 12.0, 13.0, 14.0, 15.0)
+)
+model321=lm(data=df1,Strength~Hardwood)
+
+```
+
+## Medidas de bondad de ajuste
+
+```{r}
+summary(model321)
+cor(df1$Strength,df1$Hardwood)
+```
+
+Ecuación de la recta: 21.3213+1.7710 hardwood Coeficiente de correlación simple: Relación débil positiva entre ambas variables (0.55)
+
+Anova: P-value menor a alpha(0.05) podemos rechazar la hipótesis nula de que el modelo de regresión no es significativo.
+
+Multiple R-squared: 0.3054 Adjusted R-squared: 0.2645
+
+El modelo explica el 30.54% de la variabilidad presente en la variable (Multiple 0.3054 y Ajustado 0.2645)
+
+## Datos atipicos/influyentes
+
+```{r}
+plot(residuals(model321),fitted.values(model321),main="Datos atípicos modelo papel",col="lightblue")
+
+dim(df1)
+
+k_1=2
+n_1=19
+
+h1=2*(k_1+1)/n_1
+h1
+plot(hatvalues(model321))
+abline(h=h1,col="blue")
+
+
+outlierTest(model321)
+
+plot(cooks.distance(model321))
+abline(h=1, col="red")
+
+influence.measures(model321)
+influencePlot(model321)
+
+df1[19,]
+```
+
+Encontramos un valor atípico de resistencia de tracción de 21.9 para un porcentaje de madera usada del 25% (hat value superior al limite establecido,StudRes superior al valor absoluto de 2 ) aunque no influyente debido a que no supera el limite estrictoestablecido de 1 para el valor de cook(1)).
+Nos decidimos por extraer este valor y compararemos ambos modelos para determinar el efecto en coeficientes y predicción.
+
+```{r}
+sin19 <- df1[-19, ]
+model2=lm(data=sin19,Strength~Hardwood)
+
+summary(model321)
+summary(model2)
+
+cor(sin19$Strength,sin19$Hardwood)
+
+
+
+```
+
+Ecuación de la recta: 17.3840+2.5584 hardwood Coeficiente de correlación simple: Relación buena positiva entre ambas variables (0.736)
+
+Ho rechazada: existe evidencia de que
+
+Anova: P-value menor a alpha(0.05) podemos rechazar la hipótesis nula de que el modelo de regresión no es significativo.
+
+R\^2: El modelo explica el 54.15% de la variabilidad presente en la variable
+
+Comparando ambas ecuaciones de la recta (Ecuación de la recta: 21.3213+1.7710xhardwood y Ecuación de la recta: 17.3840+2.5584xhardwood), observamos que la pendiente de la recta disminuye y mayor parte de la variación se debe a el porcentaje de madera (esto reforzado por el cambio en los valores de R\^2 reportados (0.3054 y 0.5415)).
+también el nivel de significancia aumenta de 0.01414 a 0.0004992 por lo que decidimos continuear el análisis con el modelo ajustado sin el objeto 19.
+
+## Datos atipicos/influyentes 2
+
+```{r}
+
+plot(residuals(model2),fitted.values(model2),main="Datos atípicos modelo papel 2",col="lightblue")
+
+dim(sin19)
+
+k_1=2
+n_2=18
+
+h2=2*(k_1+1)/n_2
+h2
+plot(hatvalues(model2))
+abline(h=h2,col="blue")
+
+
+outlierTest(model2)
+
+plot(cooks.distance(model2))
+abline(h=1, col="red")
+
+influence.measures(model2)
+influencePlot(model2)
+
+
+```
+
+Teniendo en cuenta que al eliminar este objeto otros objetos inciden en el mismo comportamineto, se decide únicamente eliminar este.
+
+## Predicción de valor usando modelo ajustado
+
+```{r}
+papel1=data.frame(Hardwood=6.5)
+predict(model2,papel1,type="resp")
+```
+
+La predicción nos arroja un valor de dureza de 34.01 para un papel con una concentración del 6.5%
+
+## Revisión de supuestos
+
+1 Normalidad
+
+```{r}
+
+
+qqPlot(model2)
+
+shapiro.test(model2$residuals)
+
+```
+
+El test de normalidad de Shapiro-Wilk nos arroja un valor p de 0.07, mayor al valor alpha de significancia (0.05), por lo cual existe evidencia de que los residuos siguen la normalidad
+
+2 Varianza constante de los residuos
+
+```{r}
+
+plot(fitted.values(model2),model2$residuals)
+ncvTest(model2)
+
+```
+
+Se rechaza la hipótesis nula.
+Existe evidencia de que la varianza de los residuos del modelo no tienen una varianza constante.
+p value: 0.030959 (p\<0.05)
+
+3 Independencia de errores
+
+```{r}
+
+durbinWatsonTest(model2)
+```
+
+Existe evidencia estadistica de que el modelo no cumple el supuesto de independencia y los errores no son independientes.
+(p\<0.05)
+
+Contamos con un único predictor, por lo que no es necesario testear la multicolinealidad.
+
+### Punto 2
+
+Un estudio de precipitación anual llevado a cabo entre 1916 y 1990 en una zona de Australia rica en la producción de trigo se midió la latitud, la longitud, la altura, la precipitación media anual (AR) y la región donde se tomo la observación de la precipitación de las lluvias.
+Los datos se encuentran en la base de datos wheatrain.
+A) Ajuste el "mejor" modelo de regresión lineal para estimar la precipitación media anual en términos de las demás variables predictoras.
+B) Existen algún dato atípico o influyente?.
+Muestre los estadísticos que sustentan la afirmación.
+C) Estime la precipitación anual de lluvia esperada en una zona 3 de Australia, con una altura de 200 metros sobre el nivel del mar, latitud -36.05 y longitud 142.50.D) Compruebe los supuestos del modelo.
+
+```{r}
+data(wheatrain)
+
+head(wheatrain)
+
+model320=lm(AR~Alt+Lat+Lon+Region, data=wheatrain)
+
+```
+
+##Medidas de bondad de ajuste
+
+```{r}
+summary(model320)
+
+step(model320)
+
+```
+
+Se rechaza Ho: Existe evidencia de que la altitud y la longitud influyen sobre la precipitación anual media
+
+No se rechaza Ho: No existe evidencia de que la latitud y la región influyen sobre la precipitación anual media
+
+R\^2: 85.98% de la variación en cuanto a la precimitación media anual es explicada por este modelo (R\^2= 0.8598)
+
+Existe evidencia estadística de que el modelo se ajusta a los datos: p-value: 7.181e-08
+
+Sin embargo, los valores del criterio AIC nos indican que el modelo que mejor se ajusta es aquel que elimina los predictores de región y latitud.
+
+## Nuevo modelo
+
+```{r}
+model3=lm(formula = AR ~ Alt + Lon, data = wheatrain)
+summary(model3)
+
+cor(wheatrain$Alt,wheatrain$AR)
+cor(wheatrain$Lon,wheatrain$AR)
+```
+
+Se rechaza Ho: Existe evidencia de que la altitud y la longitud influyen sobre la precipitación anual media
+
+R\^2: 85.46% de la variación en cuanto a la precimitación media anual es explicada por este modelo (R\^2= 0.8546)
+
+Existe evidencia estadística de que el modelo se ajusta a los datos: p-value: 1.615e-09 (valor p inferior al modelo anterior 7.181e-08)
+
+Existe una correlación directamente proporcional y excelente entre la altitud y la precipitación media anual
+
+Existe una correlación directamente proporcional y buena entre la longitud y la precipitación media anual
+
+## Datos atipicos/influyentes
+
+```{r}
+plot(residuals(model3),fitted.values(model3),main="Datos atípicos modelo precipitación anual",col="lightblue")
+
+dim(wheatrain)
+
+k_3=2
+n_3=24
+
+h3=2*(k_3+1)/n_3
+h3
+plot(hatvalues(model3))
+abline(h=h3,col="blue")
+
+
+outlierTest(model3)
+
+plot(cooks.distance(model3))
+abline(h=1, col="red")
+
+influence.measures(model3)
+influencePlot(model3)
+
+
+wheatrain[13, ]
+wheatrain[22, ]
+```
+
+Podriamos considerar los datos 13 y 22 como datos atípicos por sus valores altos de StudRes (3.71) y Hat (0.31\>0.25) respectivamente, sin embargo no contamos con datos altamente influyentes, por lo que continuaremos la evaluación de ambos modelos con y sin los 2 elemnentos.
+
+## con los 2 elementos intactos
+
+#predición de valor
+
+```{r}
+aust=data.frame(Lon=142.50, Alt= 200 )
+predict(model3,aust,type="resp")
+```
+
+La predicción nos arroja un valor de precipitación anual de 340.8566 para una zona 3 de Australia, con una altura de 200 metros sobre el nivel del mar, latitud -36.05 y longitud 142.50.D (Solo se toman las variables pertinentes de altura y longitud)
+
+## Revisión de supuestos
+
+1 Normalidad
+
+```{r}
+
+
+qqPlot(model3)
+
+shapiro.test(model3$residuals)
+
+```
+
+El test de normalidad de Shapiro-Wilk nos arroja un valor p de 0.3147 mayor al valor alpha de significancia (0.05), por lo cual existe evidencia de que los residuos siguen la normalidad
+
+2 Varianza constante de los residuos
+
+```{r}
+
+plot(fitted.values(model3),model3$residuals)
+ncvTest(model3)
+
+```
+
+No se rechaza la hipótesis nula.
+Existe evidencia de que la varianza de los residuos del modelo tienen una varianza constante.
+p value: 0.14464 (p\>0.05)
+
+3 Independencia de errores
+
+```{r}
+
+durbinWatsonTest(model3)
+```
+
+Existe evidencia estadistica de que el modelo cumple el supuesto de independencia y los errores son independientes.
+p-value= 0.272 (p\<0.05)
+
+4 Supuesto de no multicolinealidad
+
+```{r}
+
+vif(model3)
+```
+
+Valores menores a 10, no existe multicolinealidad entre los predictores del modelo.
+
+## Eliminando ambos elementos
+
+```{r}
+
+model4 <- lm(AR ~ Lon + Alt, data = wheatrain[-c(13,22),])
+
+summary(model4)
+```
+
+Se rechaza Ho: Existe evidencia de que la altitud y la longitud influyen sobre la precipitación anual media
+
+No se rechaza Ho: No existe evidencia de que la latitud y la región influyen sobre la precipitación anual media
+
+R\^2: 89.34% de la variación en cuanto a la precipitación media anual es explicada por este modelo (R\^2= 0.8934)
+
+Existe evidencia estadística de que el modelo se ajusta a los datos: p-value: 5.823e-10
+
+```{r}
+plot(residuals(model4),fitted.values(model4),main="Datos atípicos modelo precipitación anual",col="lightblue")
+
+
+k_3=2
+n_4=22
+
+h4=2*(k_3+1)/n_4
+h4
+plot(hatvalues(model4))
+abline(h=h4,col="blue")
+
+
+outlierTest(model4)
+
+plot(cooks.distance(model4))
+abline(h=1, col="red")
+
+influence.measures(model4)
+influencePlot(model4)
+
+
+```
+
+El objeto 19 superó el hat value establecido, sin embargo decidimos mantenerlo para evitar reducir en gran tamaño la muestra inicial de generación del modelo para la comparación de los modelos generados anteriormente.
+
+#predición de valor
+
+```{r}
+predict(model4,aust,type="resp")
+```
+
+La predicción nos arroja un valor de precipitación anual de 381.4434 para una zona 3 de Australia, con una altura de 200 metros sobre el nivel del mar, latitud -36.05 y longitud 142.50.D (Solo se toman las variables pertinentes de altura y longitud)
+
+## Revisión de supuestos
+
+1 Normalidad
+
+```{r}
+
+
+qqPlot(model4)
+
+shapiro.test(model4$residuals)
+
+```
+
+El test de normalidad de Shapiro-Wilk nos arroja un valor p de 0.2111 mayor al valor alpha de significancia (0.05), por lo cual existe evidencia de que los residuos siguen la normalidad
+
+2 Varianza constante de los residuos
+
+```{r}
+
+plot(fitted.values(model4),model4$residuals)
+ncvTest(model4)
+
+```
+
+No se rechaza la hipótesis nula.
+Existe evidencia de que la varianza de los residuos del modelo tienen una varianza constante.
+p value: 0.37383 (p\>0.05)
+
+3 Independencia de errores
+
+```{r}
+
+durbinWatsonTest(model4)
+```
+
+Existe evidencia estadistica de que el modelo cumple el supuesto de independencia y los errores son independientes.
+p-value= 0.566 (p\>0.05)
+
+4 Supuesto de no multicolinealidad
+
+```{r}
+
+vif(model4)
+```
+
+Valores menores a 10, no existe multicolinealidad entre los predictores del modelo.
+
+Para predecir de manera adecuada, ambos modelos parecen ser utiles debido a que se ajustan de manera eficaz a los datos y cumplen con los supuestos, sin embargo como nota personal, el modelo desarollado a partir de la eliminación de ambos datos atípicos puede ser un poco más eficaz, pues los valores retornados para R\^2 y valor p parecen demostar que el modelo tiene un ajuste ligeramente superior al modelo sin la eliminación de los elementos.
+
+### Punto 3
+
+El contenido medio de grasa butírica de la leche de vacas productoras se registró para cinco tipos de razas de ganado y se clasificaron las vacas como maduras o vacas de 2 años.
+La base de datos butterfat.
+A) Ajuste el "mejor" modelo de regresión que explique el porcentaje de grasa en la leche.
+Muestre las medidas de bondad de ajuste.
+B) Existen algún dato atípico o influyente?.
+Muestre los estadísticos que sustentan la afirmación.
+C) Estime el porcentaje de grasa esperado en la leche en un animal de 2 años de raza Holstein.
+D) Compruebe los supuestos del modelo.
+
+```{r}
+data(butterfat)
+
+head(butterfat)
+
+butterfat
+
+
+
+model330<- lm(Butterfat ~ Age + Breed, data = butterfat)
+
+butterfat$Age2 <- ifelse(butterfat$Age == "2year", 1, 0)
+
+butterfat$HolsteinFresian <- ifelse(butterfat$Breed == "Holstein-Fresian",1,0)
+
+butterfat$Jersey <- ifelse(butterfat$Breed == "Jersey",1,0)
+
+butterfat$Guernsey <- ifelse(butterfat$Breed == "Guernsey",1,0)
+
+butterfat$Canadian <- ifelse(butterfat$Breed == "Canadian",1,0)
+
+model331 <- lm(Butterfat ~ Age2 + Jersey + Guernsey + HolsteinFresian + Canadian, data = butterfat)
+```
+
+Creamos el modelo sin alguna de las variables de breed, puesto que si hacemos esto, tendriamos un caso de multicolinealidad perfecta que queremos evitar al observar supuestos
+
+## Medidas de bondad de ajuste
+
+```{r}
+cor(butterfat[sapply(butterfat, is.numeric)])
+summary(model330)
+summary(model331)
+step(model330)
+step(model331)
+```
+
+Según R, no es necesario generar las variables dummies manualmente, por lo que realizamos el modelo de ambas maneras para idenificar si los valores son los mismos.
+
+En efecto, los valores p para cada variable y del modelo general son los mismos, junto con los demas valores de interes como R\^2 Estadistico F y el AIC.
+
+Podemos continuar con cualquier modelo (continuaremos con el de variables dummies generadas para no perder el esfuerzo).
+
+Existe una correlación inversamente proporcional y pobre entre las variables
+
+Se rechaza Ho: Existe evidencia de que todos los tipos de razas de ganado influyen sobre el porcentaje de grasa en leche.
+
+No se rechaza Ho: No existe evidencia de que la edad influye sobre el porcentaje de grasa en leche.
+
+R\^2: 68.25% de la variación en cuanto a el porcentaje de grasa en leche es explicada por este modelo (R\^2= 0.6825)
+
+Existe evidencia estadística de que el modelo se ajusta a los datos: p-value: 2.2e-16
+
+Sin embargo, los valores del criterio AIC nos indican que el modelo que mejor se ajusta es aquel que elimina el predictor de la edad.
+
+```{r}
+model5<- lm(Butterfat ~ + Jersey + Guernsey + HolsteinFresian + Canadian, data = butterfat)
+summary(model5)
+step(model5)
+```
+
+R^2: 67.71% de la variación en cuanto a la precimitación media anual es explicada por este modelo (R\^2= 0.6771)
+
+```{r}
+plot(residuals(model5),fitted.values(model5),main="Datos atípicos modelo % de grasa",col="lightblue")
+
+dim(butterfat)
+
+k_4=4
+n_5=100
+
+h5=2*(k_4+1)/n_5
+h5
+plot(hatvalues(model5))
+abline(h=h5,col="blue")
+
+
+outlierTest(model5)
+
+plot(cooks.distance(model5))
+abline(h=1, col="red")
+
+influence.measures(model5)
+influencePlot(model5)
+
+
+
+```
+
+El modelo no cuenta con valores influyentes pues cada elemneto cuenta con valores muy alejados del valor 1 que podria considerarse como fuertemente influyente.
+
+2 valores superan el limite de StudRes para ser considerados valores atípicos (\>/2/) aunque ninguno sea considerado influyente.
+
+Continuaremos la evaluación con ambos modelos (sin y con las observaciones atípicas)
+
+# Eliminando ambos elementos
+
+## Medidas de bondad de ajuste
+
+```{r}
+model6 <- lm(Butterfat ~ Jersey + Guernsey + HolsteinFresian + Canadian, data = butterfat[-c(82,99),])
+
+summary(model6)
+
+```
+
+Se rechaza Ho: Existe evidencia de que todos los tipos de razas de ganado influyen sobre el porcentaje de grasa en leche.
+
+R\^2: 68.25% de la variación en cuanto a el porcentaje de grasa en leche es explicada por este modelo (R\^2= 0.6903)
+
+Existe evidencia estadística de que el modelo se ajusta a los datos: p-value: 2.2e-16
+
+```{r}
+plot(residuals(model6),fitted.values(model6),main="Datos atípicos modelo % de grasa",col="lightblue")
+
+dim(butterfat)
+
+k_4=4
+n_6=98
+
+h6=2*(k_4+1)/n_6
+h6
+plot(hatvalues(model6))
+abline(h=h6,col="blue")
+
+
+outlierTest(model6)
+
+plot(cooks.distance(model6))
+abline(h=1, col="red")
+
+influence.measures(model6)
+influencePlot(model6)
+
+
+
+```
+
+los objetos 48 y 60 superan el StudRes estandar, sin embargo decidimos mantenerlos para evitar reducir en gran tamaño la muestra inicial de generación del modelo para la comparación de los modelos generados anteriormente.
+
+## Predición de valor
+
+```{r}
+
+hols <- data.frame(HolsteinFresian = 1, Jersey = 0, Guernsey = 0, Canadian = 0)
+
+predict(model6,hols)
+```
+
+La predicción nos arroja un valor de porcentaje de grasa en leche de 3.6695 en un animal de 2 años de raza Holstein
+
+## Supuestos del modelo
+
+1 Normalidad
+
+```{r}
+
+
+qqPlot(model6)
+
+shapiro.test(model6$residuals)
+
+```
+
+El test de normalidad de Shapiro-Wilk nos arroja un valor p de 0.2099 mayor al valor alpha de significancia (0.05), por lo cual existe evidencia de que los residuos siguen la normalidad
+
+2 Varianza constante de los residuos
+
+```{r}
+
+plot(fitted.values(model6),model6$residuals)
+ncvTest(model6)
+
+```
+
+Se rechaza la hipótesis nula.
+No existe evidencia de que la varianza de los residuos del modelo tienen una varianza constante.
+p value: 0.0010859 (p\<0.05)
+
+3 Independencia de errores
+
+```{r}
+
+durbinWatsonTest(model6)
+```
+
+Existe evidencia estadistica de que el modelo cumple el supuesto de independencia y los errores son independientes.
+p-value= 0.904 (p\>0.05)
+
+4 Supuesto de no multicolinealidad
+
+```{r}
+
+vif(model6)
+```
+
+Valores menores a 10, no existe multicolinealidad entre los predictores del modelo.
+
+# Con ambos elementos intactos
+
+
+## Predición de valor
+
+```{r}
+
+
+predict(model5,hols)
+```
+
+La predicción nos arroja un valor de porcentaje de grasa en leche de 3.6695 en un animal de 2 años de raza Holstein (mismo valor que el modelo sin los datos atípicos).
+
+## Supuestos del modelo
+
+1 Normalidad
+
+```{r}
+
+
+qqPlot(model5)
+
+shapiro.test(model5$residuals)
+
+```
+
+El test de normalidad de Shapiro-Wilk nos arroja un valor p de 0.01571 mayor al valor alpha de significancia (0.05), por lo cual existe evidencia de que los residuos siguen la normalidad
+
+2 Varianza constante de los residuos
+
+```{r}
+
+plot(fitted.values(model5),model5$residuals)
+ncvTest(model5)
+
+```
+
+Se rechaza la hipótesis nula.
+No existe evidencia de que la varianza de los residuos del modelo tienen una varianza constante.
+p value: 1.2853e-05 (p\<0.05)
+
+3 Independencia de errores
+
+```{r}
+
+durbinWatsonTest(model5)
+```
+
+Existe evidencia estadistica de que el modelo cumple el supuesto de independencia y los errores son independientes.
+p-value= 0.976 (p\>0.05)
+
+4 Supuesto de no multicolinealidad
+
+```{r}
+
+vif(model5)
+```
+
+Valores menores a 10, no existe multicolinealidad entre los predictores del modelo.
+
+
+A pesar del ajsute de ambos modelos, ninguno de los dos evaluados cumple con el supuesto de al varianza constante de residuos, por lo que no es viable utilizar ninguno de los 2 modelos para realizar una predicción sobre el porcentaje de grasa de la leche de un especifico tipo de ganado.
